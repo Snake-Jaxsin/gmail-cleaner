@@ -1,0 +1,13 @@
+services:
+  gmail-cleaner:
+    build: .
+    container_name: gmail-cleaner
+    volumes:
+      - ./config/credentials.json:/app/config/credentials.json:ro
+      - ./tokens:/app/tokens
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    stdin_open: true
+    tty: true
+    restart: "no"
