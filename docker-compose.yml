@@ -8,6 +8,7 @@ services:
       - ./logs:/app/logs
     environment:
       - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     stdin_open: true
     tty: true
     restart: "no"

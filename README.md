@@ -1,13 +1,23 @@
 # Gmail Cleaner
 
-A Dockerized Python tool to bulk delete Gmail emails by date range and category.
+[![Tests](https://github.com/Snake-Jaxsin/gmail-cleaner/workflows/Tests/badge.svg)](https://github.com/Snake-Jaxsin/gmail-cleaner/actions)
+[![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](https://www.docker.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+A Dockerized Python tool to automate Gmail email deletion by category and date range.
+
+## Motivation
+
+I got tired of manually deleting promotional emails, updates, and old messages from my Gmail inbox. This tool automates the process safely and efficiently, allowing me to clean up thousands of emails with just a few commands.
 
 ## What It Does
 
-- Connects to your Gmail account via Google API
-- Filters emails by category (inbox, promotions, updates, or all)
-- Deletes emails within a specified date range
-- Runs in an isolated Docker container for security
+- **Safe Deletion**: Moves emails to trash (recoverable for 30 days)
+- **Category Filtering**: Target specific email types (promotions, updates, social, spam)
+- **Date-Based Cleanup**: Delete emails older than X days or within date ranges
+- **Gmail API Integration**: Uses official Google APIs with OAuth authentication
+- **Docker Containerized**: Runs in isolated environment, no local Python setup needed
 
 ## Quick Start
 
@@ -23,44 +33,120 @@ A Dockerized Python tool to bulk delete Gmail emails by date range and category.
 
 ```bash
 # Build and run
+make build
+make run
+
+# Or manually:
 docker-compose build
 docker-compose run gmail-cleaner
 ```
 
-## How It Works
+### 3. First Time Setup
 
-1. **First run**: Opens browser for Google OAuth authentication
-2. **Authentication**: Saves tokens locally for future use
-3. **Interactive**: Prompts you to select category and date range
-4. **Safe**: Requires confirmation before deleting emails
+1. The app will show a Google OAuth URL
+2. Open the URL in your browser and authorize the app
+3. Copy the authorization code back to the terminal
+4. Choose email category and deletion criteria
+5. Confirm deletion after preview
+
+## Usage Examples
+
+**Delete promotional emails older than 30 days:**
+- Select "Promotions" category
+- Choose "Delete emails older than X days"
+- Enter "30"
+
+**Clean up old notifications:**
+- Select "Updates" category  
+- Choose "Delete emails older than X days"
+- Enter "7" (for 1 week old)
+
+**Delete emails from specific date range:**
+- Select any category
+- Choose "Delete emails between dates"
+- Enter start and end dates
 
 ## Email Categories
 
-- `inbox` - Main inbox emails only
-- `promotions` - Marketing/promotional emails
-- `updates` - Notifications and updates
-- `all` - All emails regardless of category
+- **Inbox** - Primary inbox emails (excludes categorized emails)
+- **Promotions** - Marketing and promotional emails
+- **Updates** - Notifications, receipts, and updates
+- **Social** - Social network notifications
+- **Spam** - Spam/junk emails
+
+## Development
+
+```bash
+# Run tests
+make test
+
+# Run with debug logging
+make debug
+
+# Clean up Docker resources
+make clean
+```
 
 ## Project Structure
 
 ```
 gmail-cleaner/
 ├── config/
-│   └── credentials.json    # Your Google API credentials
-├── tokens/                 # Auto-generated auth tokens
+│   └── credentials.json    # Your Google API credentials (not included)
 ├── scripts/
-│   └── gmail_cleaner.py   # Main Python script
+│   ├── gmail_cleaner_api.py    # Main script (simple interface)
+│   └── gmail_cleaner.py        # Advanced script (more options)
+├── tests/                      # Unit tests
 ├── docker-compose.yml
 ├── Dockerfile
+├── Makefile
 └── requirements.txt
 ```
 
-## Important Notes
+## Safety Features
 
-⚠️ **Safety**: Deleted emails go to Trash (permanently deleted after 30 days)
+✅ **Moves to Trash**: Emails go to Gmail trash, not permanently deleted
 
-🔒 **Security**: Keep your `credentials.json` file secure and never commit it
+✅ **Preview Before Deletion**: Shows sample emails before confirming
 
-🧪 **Testing**: Test with a future date first to verify functionality
+✅ **Confirmation Required**: Must explicitly confirm before any deletion
 
-💾 **Persistence**: Authentication tokens are saved between runs
+✅ **Logging**: All actions are logged for transparency
+
+## Troubleshooting
+
+**"No emails found"**: Check if you're using the right category and date range
+
+**Authentication errors**: Ensure `credentials.json` is in the `config/` folder
+
+**Emails still visible**: Gmail web interface may cache results, check trash folder or refresh
+
+**Debug mode**: Run `make debug` to see detailed logging
+
+## Requirements
+
+- Docker and Docker Compose
+- Google Cloud Project with Gmail API enabled
+- OAuth 2.0 credentials file
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature-name`
+3. Make your changes and add tests
+4. Run tests: `make test`
+5. Commit your changes: `git commit -am 'Add feature'`
+6. Push to the branch: `git push origin feature-name`
+7. Submit a pull request
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Author
+
+**Jesse Hernandez** - [Snake-Jaxsin](https://github.com/Snake-Jaxsin)
+
+---
+
+⭐ **Star this repo if it helped you clean up your Gmail!**

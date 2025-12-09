@@ -1,10 +1,18 @@
 import os
 import pickle
+import logging
 from datetime import datetime, timedelta
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+
+# Configure logging
+logging.basicConfig(
+    level=os.getenv('LOG_LEVEL', 'INFO').upper(),
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 
@@ -65,14 +73,14 @@ def parse_date(date_str):
 def search_emails(service, query, max_results=500):
     """Search emails with query"""
     try:
-        print(f"\nDEBUG: Executing query: '{query}'")
+        logger.debug(f"Executing query: '{query}'")
         results = service.users().messages().list(
             userId='me', q=query, maxResults=max_results).execute()
         messages = results.get('messages', [])
-        print(f"DEBUG: Found {len(messages)} messages")
+        logger.info(f"Found {len(messages)} emails")
         return messages
     except Exception as e:
-        print(f"Search error: {e}")
+        logger.error(f"Search error: {e}")
         return []
 
 def delete_emails(service, message_ids):
@@ -80,54 +88,27 @@ def delete_emails(service, message_ids):
     deleted = 0
     for i, msg_id in enumerate(message_ids, 1):
         try:
-            print(f"\nDEBUG: Moving message {msg_id} to trash...")
+            logger.debug(f"Moving message {msg_id} to trash...")
             result = service.users().messages().trash(userId='me', id=msg_id).execute()
-            print(f"DEBUG: Trash result: {result}")
+            logger.debug(f"Trash result: {result}")
             deleted += 1
-            print(f"Moved to trash {i}/{len(message_ids)}")
+            if i % 10 == 0 or i == len(message_ids):
+                logger.info(f"Moved to trash {i}/{len(message_ids)}")
         except Exception as e:
-            print(f"\nError moving message {i} to trash: {e}")
+            logger.error(f"Error moving message {i} to trash: {e}")
     
-    print(f"\nSuccessfully moved {deleted} emails to trash!")
-    
-    # Verify emails are in trash
-    print("\nDEBUG: Verifying emails are in trash...")
-    try:
-        # Get total count in trash
-        trash_results = service.users().messages().list(
-            userId='me', q='in:trash', maxResults=1).execute()
-        total_trash_count = trash_results.get('resultSizeEstimate', 0)
-        print(f"DEBUG: Total emails in trash folder: {total_trash_count}")
-        
-        # Verify a few of our specific emails are in trash
-        sample_ids = message_ids[:3]  # Check first 3 emails we moved
-        verified = 0
-        for msg_id in sample_ids:
-            try:
-                msg = service.users().messages().get(
-                    userId='me', id=msg_id, format='minimal').execute()
-                labels = msg.get('labelIds', [])
-                if 'TRASH' in labels:
-                    verified += 1
-            except:
-                pass
-        print(f"DEBUG: Verified {verified}/{len(sample_ids)} sample emails are in trash")
-        
-    except Exception as e:
-        print(f"DEBUG: Error checking trash: {e}")
-    
+    logger.info(f"Successfully moved {deleted} emails to trash!")
     return deleted
 
 def main():
-    print("Gmail API Cleaner")
-    print("=" * 20)
+    logger.info("Gmail API Cleaner")
     
     # Authenticate
     try:
         service = authenticate()
-        print("Authentication successful!")
+        logger.info("Authentication successful!")
     except Exception as e:
-        print(f"Authentication failed: {e}")
+        logger.error(f"Authentication failed: {e}")
         return
     
     # Show categories
@@ -138,7 +119,7 @@ def main():
     
     choice = input(f"Choose (1-{len(categories)}): ").strip()
     if not choice.isdigit() or int(choice) < 1 or int(choice) > len(categories):
-        print("Invalid choice")
+        logger.error("Invalid choice")
         return
     
     selected_label, selected_name = categories[int(choice) - 1]
@@ -212,23 +193,56 @@ def main():
         messages = search_emails(service, query)
     
     if not messages:
-        print("No emails found")
+        logger.warning("No emails found")
         return
     
-    print(f"\nFound {len(messages)} emails in {selected_name}")
+    logger.info(f"Found {len(messages)} emails in {selected_name}")
     
     # Preview first few
-    print("\nPreview (first 10 emails):")
-    for i, msg in enumerate(messages[:10]):
+    if method == "1":
+        preview_count = min(count, 10)
+        preview_text = f"Preview (first {preview_count} emails):" if preview_count < 10 else "Preview (first 10 emails):"
+    else:
+        preview_count = min(len(messages), 10)
+        preview_text = "Preview (first 10 emails):"
+    
+    print(f"\n{preview_text}")
+    for i, msg in enumerate(messages[:preview_count]):
         try:
             email_data = service.users().messages().get(
                 userId='me', id=msg['id'], format='metadata',
                 metadataHeaders=['Subject', 'From', 'Date']).execute()
             
             headers = {h['name']: h['value'] for h in email_data['payload']['headers']}
+            
+            # Parse and format date properly
+            date_str = headers.get('Date', 'Unknown')
+            logger.debug(f"Raw email date: {date_str}")
+            try:
+                from email.utils import parsedate_to_datetime
+                import pytz
+                parsed_date = parsedate_to_datetime(date_str)
+                logger.debug(f"Parsed date (UTC): {parsed_date}")
+                
+                # Convert to local timezone (Eastern Time)
+                if parsed_date.tzinfo is None:
+                    # If no timezone info, assume UTC
+                    parsed_date = pytz.UTC.localize(parsed_date)
+                
+                # Convert to Eastern Time
+                eastern = pytz.timezone('US/Eastern')
+                local_date = parsed_date.astimezone(eastern)
+                logger.debug(f"Local date (Eastern): {local_date}")
+                
+                # Format as non-military time
+                formatted_date = local_date.strftime('%a, %b %d, %Y at %I:%M %p %Z')
+            except Exception as e:
+                logger.debug(f"Date parsing error: {e}")
+                formatted_date = date_str[:25]  # Fallback to original
+            
             print(f"{i+1}. From: {headers.get('From', 'Unknown')[:50]}")
             print(f"   Subject: {headers.get('Subject', 'No Subject')[:50]}")
-            print(f"   Date: {headers.get('Date', 'Unknown')[:25]}")
+            print(f"   Date: {formatted_date}")
             print()
         except Exception as e:
             print(f"{i+1}. Error: {e}")
@@ -239,7 +253,7 @@ def main():
         message_ids = [msg['id'] for msg in messages]
         delete_emails(service, message_ids)
     else:
-        print("Cancelled")
+        logger.info("Cancelled")
 
 if __name__ == '__main__':
     main()
